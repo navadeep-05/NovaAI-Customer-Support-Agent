@@ -333,8 +333,8 @@ export default function App() {
         <div className="brand">
           <div className="logo">{CHAT_ICON}</div>
           <div>
-            <b>NovaMart Support</b>
-            <small>Electronics · Orders · Refunds</small>
+            <b>NovaMart</b>
+            <small>Customer Support Agent</small>
           </div>
         </div>
 
@@ -486,7 +486,7 @@ export default function App() {
           </button>
 
           <div>
-            <h1>{currentTab === 'about' ? 'About NovaMart Support' : 'NovaMart Support'}</h1>
+            <h1>{currentTab === 'about' ? 'About NovaMart Support' : 'NovaMart — Customer Support Agent'}</h1>
             <small>{loading ? 'Working on your request…' : 'Powered by Nova AI · Orders, refunds, tickets'}</small>
           </div>
 
@@ -716,6 +716,16 @@ export default function App() {
                       1. Click <b>Chat</b> and pick a task from the quick-action cards.<br />
                       2. When Nova asks for your email, enter your registered NovaMart email (try <code>asha@novamart.in</code>).<br />
                       3. Nova fetches live data and responds in seconds.
+                    </td>
+                  </tr>
+
+                  <tr>
+                    <td className="aspect">🔑 Get a Groq API Key</td>
+                    <td>
+                      1. Go to <b>console.groq.com</b> and sign up for free.<br />
+                      2. Click <b>API Keys</b> in the left sidebar → <b>Create API Key</b>.<br />
+                      3. Copy the key (starts with <code>gsk_</code>) and paste it in the <b>Groq API Key</b> box in the sidebar.<br />
+                      4. Click <b>Save</b> — Nova will use your key for all future chats.
                     </td>
                   </tr>
                 </tbody>
