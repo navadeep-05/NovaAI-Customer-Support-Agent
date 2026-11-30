@@ -22,51 +22,99 @@ const INFO_ICON = (
   </svg>
 )
 
+const COMPANY = 'NovaMart'
+const WELCOME = `Hi! I'm Nova, NovaMart's AI support assistant. How can I help you today?`
+
 const SUGGESTIONS = [
   'What orders do I have?',
-  'Check status of order 3',
+  'Check status of my order',
+  'I want a refund',
+  'Change my delivery address',
   'I need to report an issue',
 ]
 
-// Preset mock conversation histories for demonstrative review
+const QUICK_ACTIONS = [
+  {
+    title: 'Track an order',
+    hint: 'Status, shipping, and totals',
+    prompt: 'What orders do I have?',
+  },
+  {
+    title: 'Request a refund',
+    hint: 'For a delivered or shipped order',
+    prompt: 'I want a refund for an order',
+  },
+  {
+    title: 'Change address',
+    hint: 'Only while still processing',
+    prompt: 'I need to change my delivery address',
+  },
+  {
+    title: 'Open a ticket',
+    hint: 'Report a problem on your account',
+    prompt: 'I need to report an issue',
+  },
+]
+
+const SAMPLE_EMAILS = ['asha@novamart.in', 'ravi@novamart.in', 'meena@novamart.in']
+
 const DEFAULT_PRESET_CHATS = [
   {
     id: 'chat-refund-2',
     title: 'Refund for order 2',
     messages: [
-      { role: 'bot', text: "Hi! I'm your customer support assistant. How can I help you today?" },
+      { role: 'bot', text: WELCOME },
       { role: 'me', text: 'I would like to request a refund for order 2.' },
-      { role: 'bot', text: 'I can certainly help you with that. Could you please share your registered email address so I can pull up your account?' },
-      { role: 'me', text: 'My email is asha@example.com' },
-      { role: 'bot', text: "Thank you, Asha Rao. I've found order #2 (Phone Case - ₹599.00). It is currently marked as shipped. I have logged a refund request ticket for you (#104). Our billing team will process the reimbursement within 3-5 business days." }
+      { role: 'bot', text: 'I can certainly help you with that. Could you please share your registered NovaMart email address so I can pull up your account?' },
+      { role: 'me', text: 'My email is asha@novamart.in' },
+      { role: 'bot', text: "Thank you, Asha! I've found order #2 (Phone Case — ₹599.00), currently marked as shipped. I've logged a refund request (Ticket #104). Our billing team will process the reimbursement within 3–5 business days." }
     ]
   },
   {
     id: 'chat-addr-change',
     title: 'Change delivery address',
     messages: [
-      { role: 'bot', text: "Hi! I'm your customer support assistant. How can I help you today?" },
-      { role: 'me', text: 'Can I change my delivery address for an upcoming delivery?' },
-      { role: 'bot', text: 'Yes, if the order is still processing, we can update the shipping address. Please provide your email address and the order ID.' },
-      { role: 'me', text: 'Email is carlos@example.com and order is #3' },
-      { role: 'bot', text: 'Order #3 (Mechanical keyboard) is currently processing. Please share your new shipping address, and I will submit an update ticket to the warehouse immediately.' }
+      { role: 'bot', text: WELCOME },
+      { role: 'me', text: 'Can I change my delivery address for an upcoming order?' },
+      { role: 'bot', text: 'Yes! If your order is still processing, we can update the shipping address. Please share your NovaMart email and the order ID.' },
+      { role: 'me', text: 'Email is ravi@novamart.in and order is #3' },
+      { role: 'bot', text: 'Order #3 (Smart Watch) is currently processing. Please share your new shipping address and I will update it right away.' }
     ]
   },
   {
     id: 'chat-invoice-1',
     title: 'Invoice not received',
     messages: [
-      { role: 'bot', text: "Hi! I'm your customer support assistant. How can I help you today?" },
-      { role: 'me', text: 'I never received an invoice copy for order 1.' },
-      { role: 'bot', text: 'Apologies for the inconvenience! May I have your registered email to locate the tax invoice?' },
-      { role: 'me', text: 'asha@example.com' },
-      { role: 'bot', text: 'Found it! Order #1 (Wireless Headphones - ₹2,499.00) was delivered on Jan 10. A duplicate copy of your PDF tax invoice has been re-sent to asha@example.com.' }
+      { role: 'bot', text: WELCOME },
+      { role: 'me', text: 'I never received an invoice for order 1.' },
+      { role: 'bot', text: 'Apologies for the inconvenience! May I have your registered NovaMart email to locate the tax invoice?' },
+      { role: 'me', text: 'asha@novamart.in' },
+      { role: 'bot', text: 'Found it! Order #1 (Wireless Headphones — ₹2,499.00) was delivered on 10 Jan. A duplicate PDF invoice has been re-sent to asha@novamart.in.' }
     ]
   }
 ]
 
+function formatTime(iso) {
+  if (!iso) return ''
+  try {
+    return new Date(iso).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
+  } catch {
+    return ''
+  }
+}
+
+function followUpChips(messages) {
+  const lastBot = [...messages].reverse().find(m => m.role === 'bot')
+  if (!lastBot || lastBot.isError) return []
+  const t = lastBot.text.toLowerCase()
+  if (t.includes('email')) return SAMPLE_EMAILS
+  if (messages.length <= 1) return SUGGESTIONS
+  if (t.includes('address')) return ['88 Anna Salai, Chennai 600002', '12 MG Road, Bengaluru 560001', '7 Park Street, Kolkata 700016']
+  return SUGGESTIONS.slice(0, 4)
+}
+
 export default function App() {
-  const [currentTab, setCurrentTab] = useState('chat') // 'chat' | 'about'
+  const [currentTab, setCurrentTab] = useState('chat')
   const [savedChats, setSavedChats] = useState(() => {
     try {
       const stored = localStorage.getItem('recent_chats_v1')
@@ -78,65 +126,79 @@ export default function App() {
 
   const [activeChatId, setActiveChatId] = useState(() => 'live-' + Math.random().toString(36).slice(2))
   const [messages, setMessages] = useState([
-    {
-      role: 'bot',
-      text: "Hi! I'm your customer support assistant. How can I help you today?",
-    },
+    { role: 'bot', text: WELCOME, at: new Date().toISOString() },
   ])
 
   const [input, setInput] = useState('')
   const [loading, setLoading] = useState(false)
   const [theme, setTheme] = useState(() => localStorage.getItem('theme') || 'light')
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
+  const [copiedIndex, setCopiedIndex] = useState(-1)
 
-  // User custom Groq API key support
   const [apiKey, setApiKey] = useState(() => localStorage.getItem('groq_api_key') || '')
   const [keyInput, setKeyInput] = useState(() => localStorage.getItem('groq_api_key') || '')
   const [showKey, setShowKey] = useState(false)
   const [keySavedNotice, setKeySavedNotice] = useState(false)
 
   const logRef = useRef(null)
+  const inputRef = useRef(null)
+  const abortRef = useRef(null)
 
-  // Persist recent chats to localStorage
   useEffect(() => {
     try {
       localStorage.setItem('recent_chats_v1', JSON.stringify(savedChats))
-    } catch {}
+    } catch { /* ignore quota */ }
   }, [savedChats])
 
-  // Sync theme
   useEffect(() => {
     document.documentElement.dataset.theme = theme
     localStorage.setItem('theme', theme)
   }, [theme])
 
-  // Scroll to bottom on new message
   useEffect(() => {
     if (currentTab === 'chat' && logRef.current) {
       logRef.current.scrollTop = logRef.current.scrollHeight
     }
   }, [messages, loading, currentTab])
 
+  useEffect(() => {
+    if (!loading) inputRef.current?.focus()
+  }, [loading])
+
+  useEffect(() => {
+    const onKey = e => {
+      if (e.key === 'Escape') setMobileMenuOpen(false)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
+
+  function resizeComposer(el) {
+    if (!el) return
+    el.style.height = 'auto'
+    el.style.height = Math.min(el.scrollHeight, 140) + 'px'
+  }
+
   function toggleTheme() {
     setTheme(prev => (prev === 'dark' ? 'light' : 'dark'))
   }
 
   function startNewChat() {
+    abortRef.current?.abort()
     const newId = 'live-' + Math.random().toString(36).slice(2)
     setActiveChatId(newId)
-    setMessages([
-      {
-        role: 'bot',
-        text: "Hi! I'm your customer support assistant. How can I help you today?",
-      },
-    ])
+    setMessages([{ role: 'bot', text: WELCOME, at: new Date().toISOString() }])
+    setInput('')
+    setLoading(false)
     setCurrentTab('chat')
     setMobileMenuOpen(false)
   }
 
   function loadChatHistory(chatItem) {
+    abortRef.current?.abort()
     setActiveChatId(chatItem.id)
     setMessages(chatItem.messages || [])
+    setLoading(false)
     setCurrentTab('chat')
     setMobileMenuOpen(false)
   }
@@ -162,19 +224,50 @@ export default function App() {
     setTimeout(() => setKeySavedNotice(false), 2200)
   }
 
-  async function handleSend(textToSend) {
+  async function copyText(text, index) {
+    try {
+      await navigator.clipboard.writeText(text)
+      setCopiedIndex(index)
+      setTimeout(() => setCopiedIndex(-1), 1600)
+    } catch { /* clipboard may be blocked */ }
+  }
+
+  function persistChat(chatId, updatedMessages, titleSource) {
+    setSavedChats(prev => {
+      const titleSnippet = titleSource.length > 28 ? titleSource.slice(0, 28) + '…' : titleSource
+      const existingIndex = prev.findIndex(c => c.id === chatId)
+      if (existingIndex >= 0) {
+        const updated = [...prev]
+        updated[existingIndex] = { ...updated[existingIndex], messages: updatedMessages }
+        return updated
+      }
+      return [{ id: chatId, title: titleSnippet, messages: updatedMessages }, ...prev]
+    })
+  }
+
+  async function handleSend(textToSend, options = {}) {
     const text = (textToSend !== undefined ? textToSend : input).trim()
     if (!text || loading) return
 
     setCurrentTab('chat')
     setMobileMenuOpen(false)
-    const newMessages = [...messages, { role: 'me', text }]
+
+    const userMsg = { role: 'me', text, at: new Date().toISOString() }
+    const base = options.baseMessages || messages
+    const newMessages = options.skipUserBubble ? [...base] : [...base, userMsg]
     setMessages(newMessages)
     setInput('')
+    if (inputRef.current) {
+      inputRef.current.style.height = 'auto'
+    }
     setLoading(true)
 
+    abortRef.current?.abort()
+    const controller = new AbortController()
+    abortRef.current = controller
+
     try {
-      const apiBase = import.meta.env.VITE_API_BASE_URL || ''
+      const apiBase = import.meta.env.VITE_API_BASE_URL || import.meta.env.VITE_API_URL || ''
       const res = await fetch(`${apiBase}/chat`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -183,6 +276,7 @@ export default function App() {
           message: text,
           api_key: apiKey || undefined,
         }),
+        signal: controller.signal,
       })
 
       let data
@@ -190,59 +284,57 @@ export default function App() {
       if (contentType.includes('application/json')) {
         data = await res.json()
       } else {
-        const textResp = await res.text()
-        data = { error: `Server error: endpoint returned HTML instead of JSON. Ensure your backend is running and VITE_API_BASE_URL points to the Flask server.` }
-      }
-
-      let updatedMessages
-      if (data.error) {
-        updatedMessages = [...newMessages, { role: 'bot', text: data.error, isError: true }]
-      } else {
-        updatedMessages = [...newMessages, { role: 'bot', text: data.reply || 'No response.' }]
-      }
-      setMessages(updatedMessages)
-
-      // Update or create entry in savedChats for quick access in "Recent chats"
-      setSavedChats(prev => {
-        const titleSnippet = text.length > 28 ? text.slice(0, 28) + '…' : text
-        const existingIndex = prev.findIndex(c => c.id === activeChatId)
-        if (existingIndex >= 0) {
-          const updated = [...prev]
-          updated[existingIndex] = {
-            ...updated[existingIndex],
-            messages: updatedMessages,
-          }
-          return updated
-        } else {
-          return [
-            {
-              id: activeChatId,
-              title: titleSnippet,
-              messages: updatedMessages,
-            },
-            ...prev,
-          ]
+        data = {
+          error: 'Server error: endpoint returned HTML instead of JSON. Ensure your backend is running and VITE_API_BASE_URL points to the Flask server.',
         }
-      })
-    } catch {
-      setMessages(prev => [
-        ...prev,
-        { role: 'bot', text: 'Network error. Please make sure the backend server is running.', isError: true },
-      ])
+      }
+
+      const botMsg = data.error
+        ? { role: 'bot', text: data.error, isError: true, at: new Date().toISOString() }
+        : { role: 'bot', text: data.reply || 'No response.', at: new Date().toISOString() }
+      const updatedMessages = [...newMessages, botMsg]
+      setMessages(updatedMessages)
+      persistChat(activeChatId, updatedMessages, text)
+    } catch (err) {
+      if (err?.name === 'AbortError') {
+        setMessages(prev => [
+          ...prev,
+          { role: 'bot', text: 'Request cancelled.', isError: true, at: new Date().toISOString() },
+        ])
+      } else {
+        setMessages(prev => [
+          ...prev,
+          { role: 'bot', text: 'Network error. Please make sure the backend server is running.', isError: true, at: new Date().toISOString() },
+        ])
+      }
     } finally {
       setLoading(false)
     }
   }
 
+  function retryLast() {
+    const lastMe = [...messages].reverse().find(m => m.role === 'me')
+    if (!lastMe) return
+    const cleaned = messages.filter(m => !m.isError)
+    handleSend(lastMe.text, { skipUserBubble: true, baseMessages: cleaned })
+  }
+
+  function cancelInFlight() {
+    abortRef.current?.abort()
+  }
+
+  const showWelcome = currentTab === 'chat' && messages.length <= 1 && !loading
+  const chips = followUpChips(messages)
+  const lastIsError = messages[messages.length - 1]?.isError
+
   return (
     <div className="app">
-      {/* ── Sidebar ────────────────────────────────────────── */}
       <aside className={`side ${mobileMenuOpen ? 'open' : ''}`} aria-label="Sidebar">
         <div className="brand">
           <div className="logo">{CHAT_ICON}</div>
           <div>
-            <b>Support Desk</b>
-            <small>Powered by Groq AI</small>
+            <b>NovaMart Support</b>
+            <small>Electronics · Orders · Refunds</small>
           </div>
         </div>
 
@@ -253,7 +345,6 @@ export default function App() {
           New chat
         </button>
 
-        {/* ── Dashboard Navigation ─────────────────────────── */}
         <div className="nav-section">
           <h3>Dashboard</h3>
           <nav className="nav" aria-label="Sections">
@@ -277,13 +368,26 @@ export default function App() {
               {INFO_ICON}
               About
             </button>
-            <button onClick={() => handleSend('What orders do I have?')}>
+            <button onClick={() => handleSend('What orders do I have?')} disabled={loading}>
               <svg viewBox="0 0 24 24">
                 <path d="M21 8 12 3 3 8l9 5 9-5ZM3 8v8l9 5 9-5V8M12 13v8" />
               </svg>
               My orders
             </button>
-            <button onClick={() => handleSend('I need to report an issue')}>
+            <button onClick={() => handleSend('I want a refund for an order')} disabled={loading}>
+              <svg viewBox="0 0 24 24">
+                <path d="M3 12a9 9 0 1 0 9-9M3 4v5h5" />
+              </svg>
+              Refund
+            </button>
+            <button onClick={() => handleSend('I need to change my delivery address')} disabled={loading}>
+              <svg viewBox="0 0 24 24">
+                <path d="M12 21s7-4.4 7-11a7 7 0 1 0-14 0c0 6.6 7 11 7 11Z" />
+                <circle cx="12" cy="10" r="2.2" />
+              </svg>
+              Address
+            </button>
+            <button onClick={() => handleSend('I need to report an issue')} disabled={loading}>
               <svg viewBox="0 0 24 24">
                 <path d="M12 9v4m0 4h.01M10.3 3.9 2.4 18a2 2 0 0 0 1.7 3h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z" />
               </svg>
@@ -292,7 +396,6 @@ export default function App() {
           </nav>
         </div>
 
-        {/* ── Recent Chats History ──────────────────────────── */}
         <div className="hist">
           <h3>Recent chats</h3>
           {savedChats.map(chatItem => (
@@ -310,7 +413,6 @@ export default function App() {
           ))}
         </div>
 
-        {/* ── User Groq API Key Box ───────────────────────────── */}
         <div className={`key ${apiKey ? 'ok' : ''}`}>
           <label>
             Groq API Key
@@ -369,10 +471,8 @@ export default function App() {
         </div>
       </aside>
 
-      {/* Scrim overlay for mobile menu */}
       {mobileMenuOpen && <div className="scrim" onClick={() => setMobileMenuOpen(false)} />}
 
-      {/* ── Main Window Area ───────────────────────────────── */}
       <main className="main">
         <header className="head">
           <button
@@ -386,13 +486,13 @@ export default function App() {
           </button>
 
           <div>
-            <h1>{currentTab === 'about' ? 'About Project' : 'Customer Support Agent'}</h1>
-            <small>Powered by Groq AI</small>
+            <h1>{currentTab === 'about' ? 'About NovaMart Support' : 'NovaMart Support'}</h1>
+            <small>{loading ? 'Working on your request…' : 'Powered by Nova AI · Orders, refunds, tickets'}</small>
           </div>
 
-          <div className="pill">
+          <div className={`pill ${loading ? 'busy' : ''}`}>
             <i />
-            <span>Online</span>
+            <span>{loading ? 'Busy' : 'Online'}</span>
           </div>
 
           <button
@@ -413,7 +513,6 @@ export default function App() {
           </button>
         </header>
 
-        {/* ── TAB 1: Chat Stream ── */}
         {currentTab === 'chat' && (
           <>
             <div className="log" ref={logRef} aria-live="polite">
@@ -422,18 +521,55 @@ export default function App() {
                   <div className={`av ${m.role === 'me' ? 'u' : ''}`}>
                     {m.role === 'me' ? USER_ICON : CHAT_ICON}
                   </div>
-                  <div className={`bub ${m.isError ? 'err' : ''}`}>{m.text}</div>
+                  <div className="msg-body">
+                    <div className={`bub ${m.isError ? 'err' : ''}`}>{m.text}</div>
+                    <div className="msg-meta">
+                      {m.at && <time dateTime={m.at}>{formatTime(m.at)}</time>}
+                      {m.role === 'bot' && !m.isError && (
+                        <button type="button" className="meta-btn" onClick={() => copyText(m.text, i)}>
+                          {copiedIndex === i ? 'Copied' : 'Copy'}
+                        </button>
+                      )}
+                      {m.isError && i === messages.length - 1 && !loading && (
+                        <button type="button" className="meta-btn" onClick={retryLast}>
+                          Retry
+                        </button>
+                      )}
+                    </div>
+                  </div>
                 </div>
               ))}
+
+              {showWelcome && (
+                <div className="welcome">
+                  <p>Tap a task to get started. When asked for email, use a demo account like <code>asha@novamart.in</code>.</p>
+                  <div className="actions">
+                    {QUICK_ACTIONS.map(action => (
+                      <button
+                        key={action.title}
+                        type="button"
+                        className="action-card"
+                        onClick={() => handleSend(action.prompt)}
+                      >
+                        <b>{action.title}</b>
+                        <span>{action.hint}</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
 
               {loading && (
                 <div className="msg">
                   <div className="av">{CHAT_ICON}</div>
-                  <div className="bub">
-                    <div className="typing">
-                      <i />
-                      <i />
-                      <i />
+                  <div className="msg-body">
+                    <div className="bub">
+                      <div className="typing">
+                        <i />
+                        <i />
+                        <i />
+                      </div>
+                      <span className="typing-label">Checking your account…</span>
                     </div>
                   </div>
                 </div>
@@ -441,18 +577,27 @@ export default function App() {
             </div>
 
             <div className="dock">
-              <div className="chips">
-                {SUGGESTIONS.map(s => (
-                  <button
-                    key={s}
-                    className="chip"
-                    onClick={() => handleSend(s)}
-                    disabled={loading}
-                  >
-                    {s}
-                  </button>
-                ))}
-              </div>
+              {chips.length > 0 && !loading && (
+                <div className="chips" aria-label="Suggested replies">
+                  {chips.map(s => (
+                    <button
+                      key={s}
+                      className="chip"
+                      onClick={() => handleSend(s)}
+                      disabled={loading}
+                    >
+                      {s}
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              {lastIsError && !loading && (
+                <div className="hint-row">
+                  <span>That request did not go through.</span>
+                  <button type="button" className="linkish" onClick={retryLast}>Try again</button>
+                </div>
+              )}
 
               <form
                 className="bar"
@@ -462,81 +607,115 @@ export default function App() {
                 }}
               >
                 <div className="field">
-                  <input
+                  <textarea
                     id="msg"
-                    placeholder="Ask a question or type a message…"
+                    ref={inputRef}
+                    rows={1}
+                    placeholder="Ask Nova about an order, refund, address, or ticket…"
                     autoComplete="off"
                     aria-label="Message"
                     value={input}
-                    onChange={e => setInput(e.target.value)}
+                    onChange={e => {
+                      setInput(e.target.value)
+                      resizeComposer(e.target)
+                    }}
+                    onKeyDown={e => {
+                      if (e.key === 'Enter' && !e.shiftKey) {
+                        e.preventDefault()
+                        handleSend()
+                      }
+                    }}
                     disabled={loading}
                     autoFocus
                   />
                 </div>
-                <button
-                  className="send"
-                  type="submit"
-                  aria-label="Send message"
-                  disabled={loading || !input.trim()}
-                >
-                  <svg viewBox="0 0 24 24">
-                    <path d="m22 2-7 20-4-9-9-4 20-7ZM22 2 11 13" />
-                  </svg>
-                </button>
+                {loading ? (
+                  <button
+                    className="send stop"
+                    type="button"
+                    aria-label="Stop request"
+                    onClick={cancelInFlight}
+                  >
+                    <svg viewBox="0 0 24 24">
+                      <rect x="7" y="7" width="10" height="10" rx="1.5" />
+                    </svg>
+                  </button>
+                ) : (
+                  <button
+                    className="send"
+                    type="submit"
+                    aria-label="Send message"
+                    disabled={!input.trim()}
+                  >
+                    <svg viewBox="0 0 24 24">
+                      <path d="m22 2-7 20-4-9-9-4 20-7ZM22 2 11 13" />
+                    </svg>
+                  </button>
+                )}
               </form>
+              <p className="composer-hint">Enter to send · Shift+Enter for new line · Demo: asha@novamart.in, ravi@novamart.in</p>
             </div>
           </>
         )}
 
-        {/* ── TAB 2: Simple & Clean Tabular About View ── */}
         {currentTab === 'about' && (
           <div className="about-view">
             <div className="about-header">
-              <h2>About This Project</h2>
-              <p>A fast, autonomous customer support agent that connects natural language to real database operations.</p>
+              <h2>NovaMart Support Centre</h2>
+              <p>India's premier online electronics store — laptops, mobiles, accessories and more. This AI-powered Help Centre resolves customer queries instantly using real order and account data.</p>
             </div>
 
             <div className="about-table-card">
               <table className="about-table">
                 <thead>
                   <tr>
-                    <th style={{ width: '28%' }}>Aspect</th>
+                    <th style={{ width: '28%' }}>Category</th>
                     <th>Details</th>
                   </tr>
                 </thead>
                 <tbody>
                   <tr>
+                    <td className="aspect">🏪 About NovaMart</td>
+                    <td>
+                      NovaMart is a pan-India electronics e-commerce platform offering <b>mobiles, laptops, smart accessories and peripherals</b> with same-day delivery across 50+ cities. We serve over 2 lakh customers every month.
+                    </td>
+                  </tr>
+
+                  <tr>
+                    <td className="aspect">🤖 Nova AI Assistant</td>
+                    <td>
+                      Nova is not a scripted chatbot — it is a <b>Groq-powered agentic AI</b> that autonomously calls backend tools to fetch your real order history, ticket status and account data. It never guesses or fabricates information.
+                    </td>
+                  </tr>
+
+                  <tr>
                     <td className="aspect">🛠️ Tech Stack</td>
                     <td>
-                      <b>Frontend:</b> React 18, Vite, Soft Neumorphic CSS<br />
-                      <b>Backend:</b> Python (Flask), SQLite Database<br />
-                      <b>AI Engine:</b> Groq Fast LPU (OpenAI GPT-OSS)
+                      <b>Frontend:</b> React 18, Vite, Neumorphic CSS<br />
+                      <b>Backend:</b> Python Flask, SQLite database<br />
+                      <b>AI Engine:</b> Groq LPU (ultra-low latency inference)<br />
+                      <b>Deployment:</b> Render (frontend + backend as separate services)
                     </td>
                   </tr>
 
                   <tr>
-                    <td className="aspect">🤖 Why It's Agentic</td>
+                    <td className="aspect">⚡ What Nova Can Do</td>
                     <td>
-                      Unlike a standard chatbot that just guesses answers, this agent uses <b>autonomous function calling</b>. It analyzes your question, queries the SQLite database, and returns real order and ticket data.
-                    </td>
-                  </tr>
-
-                  <tr>
-                    <td className="aspect">⚡ Capabilities</td>
-                    <td>
-                      • Look up past and current orders<br />
-                      • Check live shipping & delivery statuses<br />
-                      • Automatically open new support tickets<br />
-                      • Protect customer privacy via email verification
+                      • Track your current and past NovaMart orders<br />
+                      • Check live shipping &amp; delivery status<br />
+                      • Raise a refund on an eligible order<br />
+                      • Update your shipping address (while processing)<br />
+                      • Open and view support tickets<br />
+                      • Secure account access via email verification
                     </td>
                   </tr>
 
                   <tr>
                     <td className="aspect">💡 How to Use</td>
                     <td>
-                      1. Open <b>Chat</b> and ask a question (e.g. <i>"What orders do I have?"</i>).<br />
-                      2. Provide your email when asked (try sample email: <code>asha@example.com</code>).<br />
-                      3. Get instant real-time answers.
+                      1. Click <b>Chat</b> and pick a task from the quick-action cards.<br />
+                      2. When Nova asks for your email, enter your registered NovaMart email (try <code>asha@novamart.in</code>).<br />
+                      3. Nova fetches live data and responds in seconds.
                     </td>
                   </tr>
                 </tbody>

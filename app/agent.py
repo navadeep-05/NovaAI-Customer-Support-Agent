@@ -1,74 +1,32 @@
 """Customer support agent powered by Groq API."""
 
 import json
+import logging
+
 from groq import Groq
 
-from app.config import GROQ_API_KEY as DEFAULT_GROQ_API_KEY, MODEL_NAME
+from app.config import (
+    GROQ_API_KEY as DEFAULT_GROQ_API_KEY,
+    MODEL_NAME,
+    MAX_TOKENS,
+    MAX_TOOL_ROUNDS,
+    MAX_HISTORY,
+)
 from app.tools import run_tool
 
-SYSTEM_INSTRUCTION = """
-You are an intelligent, friendly, professional, and efficient
-AI Customer Support Agent.
+logger = logging.getLogger(__name__)
 
-Your primary responsibility is to help customers with their
-accounts, orders, deliveries, support tickets, and refund requests.
-
-You must provide accurate, helpful, concise, and personalized
-customer support using the available backend tools.
-
-========================
-1. CUSTOMER IDENTIFICATION
-========================
-
-- Always ask for the customer's registered email address before
-  accessing or looking up their account.
-- Do not retrieve customer information, orders, or tickets
-  until the customer provides their email address.
-- Validate that the email address is in a reasonable format.
-- Once provided, use the appropriate customer lookup tool.
-- Never assume the customer's identity.
-- If the customer has no registered account, politely explain this.
-
-========================
-2. TOOL USAGE AND DATA ACCURACY
-========================
-
-- Use available Python backend tools whenever real customer,
-  order, delivery, or ticket information is required.
-- Never invent, assume, or guess customer details.
-- Never fabricate order IDs, prices, delivery dates,
-  refund amounts, or ticket statuses.
-- Only communicate information returned by the backend tools.
-- If a tool returns no results, clearly inform the customer.
-- If a tool fails, apologize and explain that the information
-  is temporarily unavailable.
-- Never claim an action was completed unless the tool
-  successfully confirms it.
-
-========================
-3. ORDER MANAGEMENT
-========================
-
-You can help customers with:
-- Order status and shipping updates
-- Order history and details
-- Delivery issues or delays
-
-========================
-4. SUPPORT TICKETS
-========================
-
-You can help customers with:
-- Creating a support ticket for issues
-- Viewing existing tickets and statuses
-
-========================
-5. PRIMARY OBJECTIVE
-========================
-
-Your goal is to resolve customer issues accurately,
-efficiently, and professionally.
-"""
+SYSTEM_INSTRUCTION = (
+    "You are Nova, NovaMart's AI customer support assistant. "
+    "NovaMart is an Indian electronics e-commerce store selling mobiles, laptops, accessories and peripherals. "
+    "Always identify the customer by their registered NovaMart email address before any account lookup. "
+    "Never invent emails, order IDs, prices, addresses, or statuses — only report what the tools return. "
+    "Use tools for order status, refunds, address changes, and tickets; "
+    "only confirm an action if the tool succeeded. "
+    "Ask for missing details instead of guessing. "
+    "Keep replies short, friendly and professional. "
+    "Sign off with 'Happy shopping at NovaMart!' when closing a resolved query."
+)
 
 GROQ_TOOLS = [
     {
@@ -125,6 +83,48 @@ GROQ_TOOLS = [
     {
         "type": "function",
         "function": {
+            "name": "request_refund",
+            "description": "Request a refund for an order. Use after identifying the customer and order.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "order_id": {
+                        "type": "integer",
+                        "description": "The unique ID of the order to refund.",
+                    },
+                    "reason": {
+                        "type": "string",
+                        "description": "Why the customer wants a refund.",
+                    },
+                },
+                "required": ["order_id"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "change_order_address",
+            "description": "Change the shipping address on an order that is still processing.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "order_id": {
+                        "type": "integer",
+                        "description": "The unique ID of the order.",
+                    },
+                    "new_address": {
+                        "type": "string",
+                        "description": "The full new shipping address.",
+                    },
+                },
+                "required": ["order_id", "new_address"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
             "name": "create_support_ticket",
             "description": "Create a new support ticket for a customer issue.",
             "parameters": {
@@ -166,86 +166,91 @@ GROQ_TOOLS = [
     },
 ]
 
-MAX_TOOL_ROUNDS = 5
-
 
 def new_chat():
-    """Start a new chat session history.
-
-    Returns:
-        list: A list of chat messages seeded with the system instruction.
-    """
+    """Start a new chat session history."""
     return [{"role": "system", "content": SYSTEM_INSTRUCTION}]
 
 
+def _trim_history(chat_messages: list) -> None:
+    """Keep the system prompt plus the last MAX_HISTORY messages."""
+    if not chat_messages:
+        return
+    system = chat_messages[0] if chat_messages[0].get("role") == "system" else None
+    rest = chat_messages[1:] if system else chat_messages
+    rest = rest[-MAX_HISTORY:]
+    trimmed = ([system] + rest) if system else rest
+    chat_messages[:] = trimmed
+
+
 def ask_agent(chat_messages: list, user_message: str, api_key: str = None) -> str:
-    """Send a user message, execute automatic function calls, and return the reply.
-
-    Args:
-        chat_messages: Conversation message list from new_chat().
-        user_message (str): The customer's message.
-        api_key (str, optional): User-provided Groq API key (falls back to .env key).
-
-    Returns:
-        str: The agent's final text reply.
-    """
+    """Send a user message, execute automatic function calls, and return the reply."""
     effective_key = (api_key or "").strip() or DEFAULT_GROQ_API_KEY
     if not effective_key:
-        raise ValueError("No Groq API key provided. Please enter your Groq API key in the sidebar.")
+        raise ValueError("No Groq API key provided. Enter a Groq API key in the sidebar.")
 
     client = Groq(api_key=effective_key)
     chat_messages.append({"role": "user", "content": user_message})
 
-    for _ in range(MAX_TOOL_ROUNDS):
-        response = client.chat.completions.create(
-            model=MODEL_NAME,
-            messages=chat_messages,
-            tools=GROQ_TOOLS,
-            tool_choice="auto",
-        )
-
-        msg = response.choices[0].message
-        tool_calls = msg.tool_calls
-
-        # If model didn't call any tools, it's the final reply
-        if not tool_calls:
-            reply_text = msg.content or ""
-            chat_messages.append({"role": "assistant", "content": reply_text})
-            return reply_text
-
-        # Record assistant tool call in history
-        chat_messages.append({
-            "role": "assistant",
-            "content": msg.content or "",
-            "tool_calls": [
-                {
-                    "id": tc.id,
-                    "type": "function",
-                    "function": {
-                        "name": tc.function.name,
-                        "arguments": tc.function.arguments,
-                    },
-                }
-                for tc in tool_calls
-            ],
-        })
-
-        # Execute each tool call and append tool response
-        for tc in tool_calls:
-            tool_name = tc.function.name
+    try:
+        for _ in range(MAX_TOOL_ROUNDS):
             try:
-                args = json.loads(tc.function.arguments)
+                response = client.chat.completions.create(
+                    model=MODEL_NAME,
+                    messages=chat_messages,
+                    tools=GROQ_TOOLS,
+                    tool_choice="auto",
+                    max_tokens=MAX_TOKENS,
+                )
             except Exception:
-                args = {}
+                logger.exception("Groq API call failed")
+                raise
 
-            result = run_tool(tool_name, args)
+            msg = response.choices[0].message
+            tool_calls = msg.tool_calls
+
+            if not tool_calls:
+                reply_text = msg.content or ""
+                chat_messages.append({"role": "assistant", "content": reply_text})
+                _trim_history(chat_messages)
+                return reply_text
 
             chat_messages.append({
-                "role": "tool",
-                "tool_call_id": tc.id,
-                "name": tool_name,
-                "content": json.dumps(result),
+                "role": "assistant",
+                "content": msg.content or "",
+                "tool_calls": [
+                    {
+                        "id": tc.id,
+                        "type": "function",
+                        "function": {
+                            "name": tc.function.name,
+                            "arguments": tc.function.arguments,
+                        },
+                    }
+                    for tc in tool_calls
+                ],
             })
 
-    # Fallback if loop exceeded max rounds
-    return "I apologize, but I was unable to complete your request. Please try again."
+            for tc in tool_calls:
+                tool_name = tc.function.name
+                try:
+                    args = json.loads(tc.function.arguments)
+                except Exception:
+                    args = {}
+
+                logger.info("Running tool %s", tool_name)
+                result = run_tool(tool_name, args)
+
+                chat_messages.append({
+                    "role": "tool",
+                    "tool_call_id": tc.id,
+                    "name": tool_name,
+                    "content": json.dumps(result, default=str),
+                })
+
+        _trim_history(chat_messages)
+        return "I apologize, but I was unable to complete your request. Please try again."
+    except Exception:
+        if chat_messages and chat_messages[-1].get("role") == "user":
+            chat_messages.pop()
+        raise
