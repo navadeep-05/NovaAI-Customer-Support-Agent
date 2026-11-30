@@ -751,6 +751,16 @@ svg {
   gap: 8px;
 }
 
+/* Ordered / unordered lists inside the About table cells */
+.about-list {
+  margin: 0;
+  padding-left: 18px;
+  line-height: 1.8;
+}
+.about-list li {
+  margin-bottom: 2px;
+}
+
 .about-badge {
   display: inline-block;
   padding: 4px 10px;

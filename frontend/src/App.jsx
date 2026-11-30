@@ -701,31 +701,37 @@ export default function App() {
                   <tr>
                     <td className="aspect">⚡ What Nova Can Do</td>
                     <td>
-                      • Track your current and past NovaMart orders<br />
-                      • Check live shipping &amp; delivery status<br />
-                      • Raise a refund on an eligible order<br />
-                      • Update your shipping address (while processing)<br />
-                      • Open and view support tickets<br />
-                      • Secure account access via email verification
+                      <ul className="about-list">
+                        <li>Track your current and past NovaMart orders</li>
+                        <li>Check live shipping &amp; delivery status</li>
+                        <li>Raise a refund on an eligible order</li>
+                        <li>Update your shipping address (while processing)</li>
+                        <li>Open and view support tickets</li>
+                        <li>Secure account access via email verification</li>
+                      </ul>
                     </td>
                   </tr>
 
                   <tr>
                     <td className="aspect">💡 How to Use</td>
                     <td>
-                      1. Click <b>Chat</b> and pick a task from the quick-action cards.<br />
-                      2. When Nova asks for your email, enter your registered NovaMart email (try <code>asha@novamart.in</code>).<br />
-                      3. Nova fetches live data and responds in seconds.
+                      <ol className="about-list">
+                        <li>Click <b>Chat</b> and pick a task from the quick-action cards.</li>
+                        <li>When Nova asks for your email, enter your registered NovaMart email (try <code>asha@novamart.in</code>).</li>
+                        <li>Nova fetches live data and responds in seconds.</li>
+                      </ol>
                     </td>
                   </tr>
 
                   <tr>
                     <td className="aspect">🔑 Get a Groq API Key</td>
                     <td>
-                      1. Go to <b>console.groq.com</b> and sign up for free.<br />
-                      2. Click <b>API Keys</b> in the left sidebar → <b>Create API Key</b>.<br />
-                      3. Copy the key (starts with <code>gsk_</code>) and paste it in the <b>Groq API Key</b> box in the sidebar.<br />
-                      4. Click <b>Save</b> — Nova will use your key for all future chats.
+                      <ol className="about-list">
+                        <li>Go to <b>console.groq.com</b> and sign up for free.</li>
+                        <li>Click <b>API Keys</b> in the left sidebar → <b>Create API Key</b>.</li>
+                        <li>Copy the key (starts with <code>gsk_</code>) and paste it in the <b>Groq API Key</b> box in the sidebar.</li>
+                        <li>Click <b>Save</b> — Nova will use your key for all future chats.</li>
+                      </ol>
                     </td>
                   </tr>
                 </tbody>
